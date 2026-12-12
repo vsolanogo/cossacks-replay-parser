@@ -8,6 +8,7 @@ import { successHowl } from "./howler/success";
 import { loadResults, clearResults, putResult } from "./indexedDBUtils";
 import { PlayersList } from "./PlayersList";
 import { Insights2v2 } from "./Insights";
+import { TripleSevenVortexButton } from "./TripleSevenVortexButton";
 
 type ResultRow = ParseResult & {
   key: string;
@@ -165,9 +166,7 @@ const useFileResults = () => {
         // Pre-process: add validPlayers to each row
         const prepared = valid.map((r) => ({
           ...r,
-          validPlayers: r.data?.players
-            ? processPlayers(r.data.players)
-            : [],
+          validPlayers: r.data?.players ? processPlayers(r.data.players) : [],
         }));
 
         updateState(prepared);
@@ -179,75 +178,68 @@ const useFileResults = () => {
       });
   }, []);
 
-  const addResult = useCallback(
-    (result: ParseResult, fileName: string) => {
-      console.time(`add-result-${fileName}`);
+  const addResult = useCallback((result: ParseResult, fileName: string) => {
+    console.time(`add-result-${fileName}`);
 
-      setProcessedData((prev) => {
-        const gameId = result.data?.gameId;
-        const existingIndex = gameId
-          ? prev.results.findIndex((r) => r.data?.gameId === gameId)
-          : -1;
+    setProcessedData((prev) => {
+      const gameId = result.data?.gameId;
+      const existingIndex = gameId
+        ? prev.results.findIndex((r) => r.data?.gameId === gameId)
+        : -1;
 
-        const newRow: ResultRow = {
-          key: gameId || `${fileName}-${Date.now()}-${Math.random()}`,
-          uploadedAt: Date.now(),
-          fileName,
-          data: result.data ?? null,
-          status: result.status,
-          validPlayers: result.data?.players
-            ? processPlayers(result.data.players)
-            : [],
-        };
+      const newRow: ResultRow = {
+        key: gameId || `${fileName}-${Date.now()}-${Math.random()}`,
+        uploadedAt: Date.now(),
+        fileName,
+        data: result.data ?? null,
+        status: result.status,
+        validPlayers: result.data?.players
+          ? processPlayers(result.data.players)
+          : [],
+      };
 
-        const currentList = prev.results;
-        const updatedList =
-          existingIndex !== -1
-            ? currentList.map((r, i) => (i === existingIndex ? newRow : r))
-            : [newRow, ...currentList];
+      const currentList = prev.results;
+      const updatedList =
+        existingIndex !== -1
+          ? currentList.map((r, i) => (i === existingIndex ? newRow : r))
+          : [newRow, ...currentList];
 
+      // Re-process for state
+      const sorted = updatedList.sort(
+        (a, b) => (b.uploadedAt ?? 0) - (a.uploadedAt ?? 0),
+      );
+      const lanidNames = buildLanidNamesFromResults(sorted);
 
-        // Re-process for state
-        const sorted = updatedList.sort(
-          (a, b) => (b.uploadedAt ?? 0) - (a.uploadedAt ?? 0),
-        );
-        const lanidNames = buildLanidNamesFromResults(sorted);
+      console.timeEnd(`add-result-${fileName}`);
+      return { results: sorted, lanidNames };
+    });
+  }, []);
 
-        console.timeEnd(`add-result-${fileName}`);
-        return { results: sorted, lanidNames };
-      });
-    },
-    [],
-  );
+  const addErrorResult = useCallback((fileName: string, batchTime: number) => {
+    console.time(`add-error-result-${fileName}`);
 
-  const addErrorResult = useCallback(
-    (fileName: string, batchTime: number) => {
-      console.time(`add-error-result-${fileName}`);
+    setProcessedData((prev) => {
+      const newRow: ResultRow = {
+        key: `${fileName}-${Date.now()}-${Math.random()}`,
+        uploadedAt: batchTime,
+        fileName,
+        data: null,
+        status: "error" as ParseResultStatus,
+        validPlayers: [],
+      };
 
-      setProcessedData((prev) => {
-        const newRow: ResultRow = {
-          key: `${fileName}-${Date.now()}-${Math.random()}`,
-          uploadedAt: batchTime,
-          fileName,
-          data: null,
-          status: "error" as ParseResultStatus,
-          validPlayers: [],
-        };
+      const updatedList = [newRow, ...prev.results];
 
-        const updatedList = [newRow, ...prev.results];
+      // Re-process
+      const sorted = updatedList.sort(
+        (a, b) => (b.uploadedAt ?? 0) - (a.uploadedAt ?? 0),
+      );
+      const lanidNames = buildLanidNamesFromResults(sorted);
 
-        // Re-process
-        const sorted = updatedList.sort(
-          (a, b) => (b.uploadedAt ?? 0) - (a.uploadedAt ?? 0),
-        );
-        const lanidNames = buildLanidNamesFromResults(sorted);
-
-        console.timeEnd(`add-error-result-${fileName}`);
-        return { results: sorted, lanidNames };
-      });
-    },
-    [],
-  );
+      console.timeEnd(`add-error-result-${fileName}`);
+      return { results: sorted, lanidNames };
+    });
+  }, []);
 
   const clearAllResults = useCallback(async () => {
     console.time("clear-all-results");
@@ -296,7 +288,7 @@ const processFilesBatch = async (
           : [],
       };
 
-      putResult(newRow)
+      putResult(newRow);
 
       pop.play();
     } catch (error) {
@@ -312,8 +304,7 @@ const processFilesBatch = async (
         validPlayers: [],
       };
 
-      putResult(errorredRow)
-
+      putResult(errorredRow);
     } finally {
       console.timeEnd(`process-file-${file.name}`);
     }
@@ -352,13 +343,18 @@ const FileInput = ({
       }}
       className="hidden-input"
     />
-    <button
-      className="btn"
-      disabled={loading}
+    <TripleSevenVortexButton
+      colorA="#EC4899"
+      colorB="#6366F1"
+      intensity={1.3}
+      glowSpread={32}
+      speed={1.05}
+      borderRadius={18}
       onClick={() => fileInputRef.current?.click()}
     >
+      {" "}
       Select Files to Parse
-    </button>
+    </TripleSevenVortexButton>
   </>
 );
 
@@ -371,14 +367,36 @@ const ClearHistoryButton = ({
   hasResults: boolean;
   onClearHistory: () => void;
 }) => (
-  <button
+  <>
+    {/* <button
     className="btn btn-danger"
     disabled={loading || !hasResults}
-    onClick={onClearHistory}
+    onClick={() => {
+      if (window.confirm("Are you sure you want to clear history?")) {
+        onClearHistory();
+      }
+    }}
     title={!hasResults ? "No history to clear" : "Clear saved results"}
   >
     Clear History
-  </button>
+  </button> */}
+
+    <TripleSevenVortexButton
+      colorA="#EC4899"
+      colorB="#ff0000"
+      intensity={1}
+      glowSpread={10}
+      speed={0.3}
+      borderRadius={18}
+      onClick={() => {
+        if (window.confirm("Are you sure you want to clear history?")) {
+          onClearHistory();
+        }
+      }}
+    >
+      Clear History
+    </TripleSevenVortexButton>
+  </>
 );
 
 const ResultsTable = ({
@@ -422,19 +440,14 @@ const ResultsTable = ({
 
 function App() {
   const workerPool = useWorkerPool();
-  const {
-    results,
-    lanidNames,
-    addResult,
-    addErrorResult,
-    clearAllResults,
-  } = useFileResults();
+  const { results, lanidNames, addResult, addErrorResult, clearAllResults } =
+    useFileResults();
   const [loading, setLoading] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     document.dispatchEvent(
-      new CustomEvent("results-count-changed", { detail: results.length })
+      new CustomEvent("results-count-changed", { detail: results.length }),
     );
   }, [results.length]);
 
@@ -487,7 +500,9 @@ function App() {
     <div className="app-container">
       <div className="main-card card">
         <h2>Cossacks 3 Replays Parser</h2>
-        <p className="subtitle">Upload `.rep` files to parse and display player info.</p>
+        <p className="subtitle">
+          Upload `.rep` files to parse and display player info.
+        </p>
 
         <div className="stack stack--full">
           <div className="action-buttons">
