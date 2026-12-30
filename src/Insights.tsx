@@ -39,6 +39,11 @@ type ResultRow = {
 export const Insights2v2: React.FC<{ results: ResultRow[] }> = ({
   results,
 }) => {
+  // Hooks must be called unconditionally, before any early return,
+  // otherwise React throws when the number of rendered matches changes.
+  const [isActivePlayerOpen, setIsActivePlayerOpen] = useState(true);
+  const [isOpponentsOpen, setIsOpponentsOpen] = useState(false);
+
   let valid2v2Matches = 0;
   const nationCounts: Record<number, number> = {};
   const opponentCounts: Record<number, Record<number, number>> = {};
@@ -189,7 +194,7 @@ export const Insights2v2: React.FC<{ results: ResultRow[] }> = ({
                 name: p.name || `LAN ID: ${p.lanid}`,
                 lanid: p.lanid,
               };
-              if (p.steamUrl) allyCounts[id].steamUrl = p.steamUrl;
+              if (p.steamUrl) allyCounts[id]!.steamUrl = p.steamUrl;
             }
             allyCounts[id]!.count++;
           }
@@ -203,7 +208,7 @@ export const Insights2v2: React.FC<{ results: ResultRow[] }> = ({
               name: p.name || `LAN ID: ${p.lanid}`,
               lanid: p.lanid,
             };
-            if (p.steamUrl) enemyCounts[id].steamUrl = p.steamUrl;
+            if (p.steamUrl) enemyCounts[id]!.steamUrl = p.steamUrl;
           }
           enemyCounts[id]!.count++;
         });
@@ -265,7 +270,10 @@ export const Insights2v2: React.FC<{ results: ResultRow[] }> = ({
     .filter((s) => s.totalPicks > 0) // Only show stats for nations that were actually played
     .sort((a, b) => b.totalPicks - a.totalPicks);
 
-  return {
+  // This is the computed data for rendering below, NOT the return value
+  // of the component. Returning this object from a component is what caused
+  // "Objects are not valid as a React child" (React error #31).
+  const stats = {
     valid2v2Matches,
     mostPopular,
     leastPopular,
@@ -281,11 +289,6 @@ export const Insights2v2: React.FC<{ results: ResultRow[] }> = ({
         }
       : null,
   };
-
-  const [isActivePlayerOpen, setIsActivePlayerOpen] = useState(true);
-  const [isOpponentsOpen, setIsOpponentsOpen] = useState(false);
-
-  if (!stats) return null;
 
   const renderNation = (cid: number, count?: number) => {
     const name = nationCodes[cid as keyof typeof nationCodes];
