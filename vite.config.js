@@ -1,23 +1,14 @@
-// vite.config.js (минималистичный)
 import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
+import babel from "@rolldown/plugin-babel";
 
 export default defineConfig({
-  plugins: [react()],
-  
-  // Эта настройка обязательна для вашего проекта, если он лежит в поддиректории.
-  base: '/cossacks-replay-parser/',
+  plugins: [
+    react(),
+    babel({
+      presets: [reactCompilerPreset()],
+    }),
+  ],
 
-  // Vite по умолчанию уже делает много чего:
-  // - Для продакшена использует Terser с хорошими настройками.
-  // - Цель сборки (target) по умолчанию - 'modules' (поддержка нативных ES-модулей).
-  // - Минификация включена.
-  // Мы лишь добавляем удаление console.log для продакшена.
-  // build: {
-  //   terserOptions: {
-  //     compress: {
-  //       drop_console: true, // Удаляем консоль в продакшене
-  //     },
-  //   },
-  // },
+  base: '/cossacks-replay-parser/',
 });

@@ -12,7 +12,7 @@ export type CanvasContainerHandle = {
 };
 
 const canvasContainerName = "canvas-container";
-const CanvasContainerComponent = () => {
+export const CanvasContainer = () => {
   const { 0: render, 1: setRender } = useState(false);
 
   useEffect(() => {
@@ -393,5 +393,4 @@ const createMouseDistortionTexture = (): HTMLCanvasElement => {
 
   return canvas;
 };
-
-export const CanvasContainer = React.memo(CanvasContainerComponent, () => true);
+ 
